@@ -1,0 +1,32 @@
+name: CI Docker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ia codul din repository
+        uses: actions/checkout@v4
+
+      - name: Construiește imaginea
+        run: docker build -t webapplication1:test .
+
+      - name: Pornește containerul și verifică pagina
+        run: |
+          docker run -d --name webapp-ci -p 127.0.0.1:8080:8080 webapplication1:test
+
+          for i in {1..10}; do
+            if curl --fail --silent http://127.0.0.1:8080/ | grep -q "Salut din container!"; then
+              echo "Testul a trecut"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs webapp-ci
+          exit 1
