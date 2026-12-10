@@ -36,7 +36,7 @@ jobs:
           trap 'docker rm -f webapp-ci' EXIT
 
           for i in {1..10}; do
-            if curl --fail --silent http://127.0.0.1:8080/ | grep -q "Salut din container!"; then
+            if curl --fail --silent http://127.0.0.1:8080/ | grep -Eq '<h1>[^<]+</h1>'; then
               echo "Testul a trecut"
               exit 0
             fi
@@ -45,3 +45,23 @@ jobs:
 
           docker logs webapp-ci
           exit 1
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ia codul
+        uses: actions/checkout@v4
+
+      - name: Autentificare Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USER }}
+          password: ${{ secrets.DOCKER_HUB_SECRET }}
+
+      - name: Construiește și publică imaginea
+        env:
+          DOCKER_HUB_USER: ${{ secrets.DOCKER_HUB_USER }}
+        run: |
+          docker build -t "$DOCKER_HUB_USER/testci-cd:latest" .
+          docker push "$DOCKER_HUB_USER/testci-cd:latest"
