@@ -6,19 +6,34 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-test:
+  build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Ia codul din repository
+      - name: Ia codul
         uses: actions/checkout@v4
 
-      - name: Construiește imaginea
+      - name: Instalează .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compilează aplicația
+        run: dotnet build WebApplication1/WebApplication1.csproj -c Release
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ia codul
+        uses: actions/checkout@v4
+
+      - name: Construiește imaginea Docker
         run: docker build -t webapplication1:test .
 
-      - name: Pornește containerul și verifică pagina
+      - name: Testează pagina din container
         run: |
           docker run -d --name webapp-ci -p 127.0.0.1:8080:8080 webapplication1:test
+          trap 'docker rm -f webapp-ci' EXIT
 
           for i in {1..10}; do
             if curl --fail --silent http://127.0.0.1:8080/ | grep -q "Salut din container!"; then
